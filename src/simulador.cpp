@@ -68,3 +68,75 @@ static double fragmentacion(const Disco& d){
     if(d.libres==0) return 0;
     return 100.0*(1.0-(double)mayor_hueco(d)/d.libres);
 }
+
+// reserva los bloques del archivo, si no se puede devuelve false y el motivo
+static bool asignar(Disco& d,Archivo& a,string& motivo){
+    int n=bloques_de_datos(d,a.tam_bytes);
+    int extra=0;
+    // en la indexada tambien hacen falta bloques indice
+    if(d.mec==Mecanismo::Indexada){
+        extra=dividir_arriba(n,punteros_por_indice(d));
+    }
+
+    // si no hay bloques libres suficientes no se puede en ningun mecanismo
+    if(d.libres<n+extra){
+        motivo="no hay espacio suficiente en el disco";
+        return false;
+    }
+
+    if(d.mec==Mecanismo::Contigua){
+        // busco el primer hueco donde quepan los n bloques seguidos
+        int inicio=-1;
+        int seguidos=0;
+        for(int i=0;i<d.total && inicio==-1;i++){
+            if(d.bloques[i]==-1){
+                seguidos++;
+                if(seguidos==n) inicio=i-n+1;
+            }else{
+                seguidos=0;
+            }
+        }
+        // hay espacio en total pero no seguido
+        if(inicio==-1){
+            motivo="la fragmentacion externa impide encontrar "+to_string(n)+" bloques seguidos";
+            return false;
+        }
+        for(int i=0;i<n;i++){
+            a.datos.push_back(inicio+i);
+        }
+    }else{
+        // enlazada e indexada pueden usar cualquier bloque libre
+        int pedidos=n+extra;
+        for(int i=0;i<d.total && pedidos>0;i++){
+            if(d.bloques[i]==-1){
+                // primero se reservan los bloques indice y despues los de datos
+                if((int)a.indices.size()<extra) a.indices.push_back(i);
+                else a.datos.push_back(i);
+                pedidos--;
+            }
+        }
+    }
+
+    // marco los bloques como ocupados por este archivo
+    for(size_t i=0;i<a.datos.size();i++){
+        d.bloques[a.datos[i]]=a.id;
+        d.libres--;
+    }
+    for(size_t i=0;i<a.indices.size();i++){
+        d.bloques[a.indices[i]]=a.id;
+        d.libres--;
+    }
+    return true;
+}
+
+// libera todos los bloques de un archivo
+static void liberar(Disco& d,const Archivo& a){
+    for(size_t i=0;i<a.datos.size();i++){
+        d.bloques[a.datos[i]]=-1;
+        d.libres++;
+    }
+    for(size_t i=0;i<a.indices.size();i++){
+        d.bloques[a.indices[i]]=-1;
+        d.libres++;
+    }
+}
