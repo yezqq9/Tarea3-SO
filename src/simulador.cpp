@@ -47,3 +47,24 @@ static int bloques_de_datos(const Disco& d,long tam_bytes){
 static int punteros_por_indice(const Disco& d){
     return d.bloque_bytes/TAM_PUNTERO-1;
 }
+
+// el tramo mas largo de bloques libres seguidos
+static int mayor_hueco(const Disco& d){
+    int mejor=0;
+    int actual=0;
+    for(int i=0;i<d.total;i++){
+        if(d.bloques[i]==-1){
+            actual++;
+            if(actual>mejor) mejor=actual;
+        }else{
+            actual=0;
+        }
+    }
+    return mejor;
+}
+
+// fragmentacion externa en porcentaje: 0 si todo el espacio libre esta junto
+static double fragmentacion(const Disco& d){
+    if(d.libres==0) return 0;
+    return 100.0*(1.0-(double)mayor_hueco(d)/d.libres);
+}
