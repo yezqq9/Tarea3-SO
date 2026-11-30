@@ -182,3 +182,142 @@ static string mostrar_bloques(const Disco& d,const Archivo& a){
 static void mostrar_estado(const Disco& d){
     printf("   disco: %d/%d bloques ocupados, fragmentacion externa %.1f%%\n",d.total-d.libres,d.total,fragmentacion(d));
 }
+
+// pasa el texto a numero, solo sirve si es un entero mayor que 0
+static bool leer_positivo(const char* texto,int& valor){
+    try{
+        valor=stoi(texto);
+    }catch(...){
+        return false;
+    }
+    return valor>0;
+}
+
+// numero al azar entre a y b
+static int rand_entre(int a,int b){
+    return a+rand()%(b-a+1);
+}
+
+int main(int argc,char** argv){
+    // se usa asi: ./simulador disco_MB bloque_KB mecanismo min_KB max_KB
+    if(argc!=6){
+        cerr<<"uso: "<<argv[0]<<" disco_MB bloque_KB mecanismo min_KB max_KB"<<endl;
+        cerr<<"mecanismo: contigua, enlazada o indexada"<<endl;
+        return 1;
+    }
+
+    // reviso los parametros
+    int disco_mb=0;
+    int bloque_kb=0;
+    int min_kb=0;
+    int max_kb=0;
+    if(!leer_positivo(argv[1],disco_mb) || !leer_positivo(argv[2],bloque_kb) ||
+       !leer_positivo(argv[4],min_kb) || !leer_positivo(argv[5],max_kb)){
+        cerr<<"los tamanos deben ser enteros positivos"<<endl;
+        return 1;
+    }
+
+    Disco d;
+    string nombre=argv[3];
+    if(nombre=="contigua") d.mec=Mecanismo::Contigua;
+    else if(nombre=="enlazada") d.mec=Mecanismo::Enlazada;
+    else if(nombre=="indexada") d.mec=Mecanismo::Indexada;
+    else{
+        cerr<<"mecanismo invalido, usar contigua, enlazada o indexada"<<endl;
+        return 1;
+    }
+    if(min_kb>max_kb){
+        cerr<<"el tamano minimo no puede ser mayor al maximo"<<endl;
+        return 1;
+    }
+    if((disco_mb*1024)%bloque_kb!=0){
+        cerr<<"el disco debe ser multiplo del tamano de bloque"<<endl;
+        return 1;
+    }
+
+    // divido el disco en bloques y los dejo todos libres
+    d.bloque_bytes=bloque_kb*1024;
+    d.total=disco_mb*1024/bloque_kb;
+    d.bloques.assign(d.total,-1);
+    d.libres=d.total;
+    srand(time(nullptr));
+
+    cout<<"disco de "<<disco_mb<<" MB con "<<d.total<<" bloques de "<<bloque_kb<<" KB, asignacion "<<nombre<<endl;
+    cout<<"archivos entre "<<min_kb<<" y "<<max_kb<<" KB"<<endl;
+    mostrar_estado(d);
+
+    vector<Archivo> vivos;   // archivos que existen ahora
+    int creados=0;
+    int eliminados=0;
+    int siguiente_id=1;
+    long suma_accesos=0;
+    int cantidad_accesos=0;
+    string motivo;
+    bool seguir=true;
+    int t=0;                 // segundos desde que partio
+
+    while(seguir){
+        sleep(1);
+        t++;
+
+        // cada 2 segundos se crea un archivo
+        if(t%2==0){
+            Archivo a;
+            a.id=siguiente_id;
+            a.tam_bytes=(long)rand_entre(min_kb,max_kb)*1024;
+            if(asignar(d,a,motivo)){
+                siguiente_id++;
+                creados++;
+                vivos.push_back(a);
+                cout<<"[t="<<t<<"s] crea archivo "<<a.id<<" ("<<a.tam_bytes/1024<<" KB): "<<mostrar_bloques(d,a)<<endl;
+                mostrar_estado(d);
+            }else{
+                // si no se pudo asignar se termina la simulacion
+                cout<<"[t="<<t<<"s] no se pudo crear el archivo de "<<a.tam_bytes/1024<<" KB: "<<motivo<<endl;
+                seguir=false;
+                continue;
+            }
+        }
+
+        // desde los 30 segundos, cada 5 se elimina un archivo y se accede a otro
+        if(t>=30 && t%5==0){
+            // elimino un archivo al azar
+            if(!vivos.empty()){
+                int pos=rand()%vivos.size();
+                liberar(d,vivos[pos]);
+                cout<<"[t="<<t<<"s] elimina archivo "<<vivos[pos].id<<endl;
+                vivos.erase(vivos.begin()+pos);
+                eliminados++;
+                mostrar_estado(d);
+            }
+            // accedo a una posicion al azar de otro archivo
+            if(!vivos.empty()){
+                const Archivo& a=vivos[rand()%vivos.size()];
+                long posicion=rand()%a.tam_bytes;
+                int logico=0;
+                int fisico=0;
+                int accesos=0;
+                buscar_bloque(d,a,posicion,logico,fisico,accesos);
+                suma_accesos+=accesos;
+                cantidad_accesos++;
+                cout<<"[t="<<t<<"s] acceso al archivo "<<a.id<<", posicion "<<posicion<<" (bloque logico "<<logico<<"): bloque fisico "<<fisico<<", "<<accesos<<" accesos"<<endl;
+                printf("   fragmentacion externa: %.1f%%\n",fragmentacion(d));
+            }
+        }
+    }
+
+    // estadisticas finales
+    cout<<endl<<"---- estadisticas finales ----"<<endl;
+    cout<<"tiempo simulado: "<<t<<" s"<<endl;
+    printf("utilizacion del disco: %.1f%% (%d de %d bloques)\n",100.0*(d.total-d.libres)/d.total,d.total-d.libres,d.total);
+    cout<<"archivos creados: "<<creados<<endl;
+    cout<<"archivos eliminados: "<<eliminados<<endl;
+    cout<<"archivos que quedan: "<<vivos.size()<<endl;
+    printf("fragmentacion externa: %.1f%%\n",fragmentacion(d));
+    if(cantidad_accesos>0){
+        printf("promedio de accesos por busqueda: %.2f (%d busquedas)\n",(double)suma_accesos/cantidad_accesos,cantidad_accesos);
+    }else{
+        cout<<"promedio de accesos por busqueda: no hubo busquedas"<<endl;
+    }
+    return 0;
+}
