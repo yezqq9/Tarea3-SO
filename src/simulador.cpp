@@ -140,3 +140,45 @@ static void liberar(Disco& d,const Archivo& a){
         d.libres++;
     }
 }
+
+// busca el bloque de una posicion del archivo y cuenta cuantos accesos a disco hacen falta
+static void buscar_bloque(const Disco& d,const Archivo& a,long posicion,int& logico,int& fisico,int& accesos){
+    if(d.mec==Mecanismo::Contigua){
+        // con el bloque inicial se calcula directo
+        logico=posicion/d.bloque_bytes;
+        fisico=a.datos[logico];
+        accesos=1;
+    }else if(d.mec==Mecanismo::Enlazada){
+        // hay que seguir la cadena de punteros desde el primer bloque
+        logico=posicion/(d.bloque_bytes-TAM_PUNTERO);
+        fisico=a.datos[logico];
+        accesos=logico+1;
+    }else{
+        // se leen los bloques indice hasta el que tiene el puntero y despues el dato
+        logico=posicion/d.bloque_bytes;
+        fisico=a.datos[logico];
+        accesos=logico/punteros_por_indice(d)+1+1;
+    }
+}
+
+// texto con los bloques del archivo, solo los primeros 10 para que no sea tan largo
+static string mostrar_bloques(const Disco& d,const Archivo& a){
+    if(d.mec==Mecanismo::Contigua){
+        return "bloques "+to_string(a.datos.front())+" a "+to_string(a.datos.back());
+    }
+    string texto="";
+    if(!a.indices.empty()){
+        texto+="indice en "+to_string(a.indices.front())+", ";
+    }
+    texto+="datos en ";
+    for(size_t i=0;i<a.datos.size() && i<10;i++){
+        texto+=to_string(a.datos[i])+" ";
+    }
+    if(a.datos.size()>10) texto+="...";
+    return texto;
+}
+
+// muestra como va el disco
+static void mostrar_estado(const Disco& d){
+    printf("   disco: %d/%d bloques ocupados, fragmentacion externa %.1f%%\n",d.total-d.libres,d.total,fragmentacion(d));
+}
