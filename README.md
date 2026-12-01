@@ -4,11 +4,11 @@ Tarea 3 de Sistemas Operativos, Universidad Diego Portales.
 
 Integrantes: Guliano Gianluca Bardi Arce y Bastián Ampuero.
 
-## Que hace
+## Qué hace
 
 Simula un disco dividido en bloques donde se van creando y eliminando archivos, usando uno de tres mecanismos de asignacion: contigua, enlazada o indexada. Los archivos no se crean fisicamente, solo se lleva el registro de que bloques usa cada uno. El programa termina solo cuando ya no se puede guardar un archivo nuevo y al final muestra estadisticas.
 
-## Como compilar
+## Cómo compilar
 
 El programa esta en C++17 y se compila con:
 
@@ -34,7 +34,7 @@ El programa avanza de a un segundo. Cada 2 segundos crea un archivo con un taman
 
 La simulacion termina cuando no se puede crear un archivo, ya sea porque no quedan bloques libres suficientes o, en la contigua, porque hay espacio pero no hay un hueco de bloques seguidos donde quepa. En ese caso se muestra el motivo y las estadisticas finales: utilizacion del disco, archivos creados, eliminados y que quedan, fragmentacion externa y promedio de accesos por busqueda.
 
-## Decisiones de diseno
+## Decisiones de diseño
 
 Supusimos que cada puntero ocupa 4 bytes.
 
