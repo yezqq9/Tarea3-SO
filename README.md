@@ -53,3 +53,7 @@ El promedio de accesos se saca de todas las búsquedas que se hicieron durante l
 - src/simulador.cpp: todo el programa. Tiene las funciones para asignar y liberar bloques, buscar un bloque de un archivo, calcular la fragmentación y el main con el ciclo de eventos.
 - Makefile: compilación.
 - README.md: este archivo.
+
+## Video de demostración
+
+- Enlace: https://youtu.be/AIskwHo7WMQ
