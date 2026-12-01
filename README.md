@@ -4,6 +4,8 @@ Tarea 3 de Sistemas Operativos, Universidad Diego Portales.
 
 Integrantes: Guliano Bardi y Bastián Ampuero.
 
+**Video de demostración:** https://youtu.be/AIskwHo7WMQ
+
 ## Qué hace
 
 Simula un disco dividido en bloques donde se van creando y eliminando archivos, usando uno de tres mecanismos de asignación: contigua, enlazada o indexada. Los archivos no se crean físicamente, solo se lleva el registro de qué bloques usa cada uno. El programa termina solo cuando ya no se puede guardar un archivo nuevo y al final muestra estadísticas.
@@ -53,7 +55,3 @@ El promedio de accesos se saca de todas las búsquedas que se hicieron durante l
 - src/simulador.cpp: todo el programa. Tiene las funciones para asignar y liberar bloques, buscar un bloque de un archivo, calcular la fragmentación y el main con el ciclo de eventos.
 - Makefile: compilación.
 - README.md: este archivo.
-
-## Video de demostración
-
-- Enlace: https://youtu.be/AIskwHo7WMQ
