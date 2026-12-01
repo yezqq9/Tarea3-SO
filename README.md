@@ -2,7 +2,7 @@
 
 Tarea 3 de Sistemas Operativos, Universidad Diego Portales.
 
-Integrantes: Guliano Gianluca Bardi Arce y Bastián Ampuero.
+Integrantes: Guliano Bardi y Bastián Ampuero.
 
 ## Qué hace
 
