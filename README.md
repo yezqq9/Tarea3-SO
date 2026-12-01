@@ -14,45 +14,42 @@ El programa esta en C++17 y se compila con:
 
     make
 
-que ejecuta g++ con las banderas `-Wall -Wextra -std=c++17` y `-lpthread` al final, sin warnings. El ejecutable se llama `simulador`. Para borrarlo se usa `make clean`. El programa no usa hilos; la bandera `-lpthread` se incluye por requisito del enunciado.
+que ejecuta g++ con las banderas -Wall -Wextra -std=c++17 y -lpthread al final, sin warnings. El ejecutable se llama simulador. Para borrarlo se usa make clean. El programa no usa hilos, la bandera -lpthread se deja porque la tarea la pide.
 
 ## Como ejecutar
 
-    ./simulador disco_MB bloque_KB mecanismo min_KB max_KB [semilla]
+    ./simulador disco_MB bloque_KB mecanismo min_KB max_KB
 
-- `disco_MB`: tamano del disco en MB.
-- `bloque_KB`: tamano de cada bloque en KB.
-- `mecanismo`: `contigua`, `enlazada` o `indexada`.
-- `min_KB` y `max_KB`: rango de tamanos de los archivos generados, en KB.
-- `semilla` (opcional): entero positivo para reproducir exactamente una ejecucion.
-
-Todos los tamanos deben ser enteros positivos, el minimo no puede ser mayor al maximo y el disco debe ser multiplo del tamano de bloque. Si los parametros son invalidos, el programa muestra un mensaje de error y termina. Ejemplo:
+disco_MB es el tamano del disco en MB y bloque_KB el tamano de cada bloque en KB. El mecanismo puede ser contigua, enlazada o indexada. min_KB y max_KB son el rango de tamanos de los archivos que se generan, en KB. Todos los tamanos deben ser enteros positivos, el minimo no puede ser mayor al maximo y el disco tiene que ser multiplo del tamano del bloque. Si algo esta mal el programa muestra un mensaje y termina. Un ejemplo:
 
     ./simulador 4 16 contigua 16 100
 
-Nota: si se configura un disco muy pequeno, puede llenarse antes de los 30 segundos y terminar antes de que comiencen las eliminaciones y los accesos.
+Ojo con los discos muy chicos: si se llenan antes de los 30 segundos, la simulacion termina antes de que empiecen las eliminaciones y los accesos.
 
 ## Como funciona
 
-El disco se representa como un arreglo donde cada celda vale `-1` si el bloque esta libre, o el `id` del archivo dueno si esta ocupado. Cada archivo almacena la lista de bloques que ocupa.
+El disco es un arreglo con un valor por bloque: -1 si el bloque esta libre y, si esta ocupado, el numero del archivo dueno. Cada archivo guarda la lista de bloques que usa, asi siempre se sabe donde esta.
 
-El simulador avanza en ciclos de 1 segundo:
-- Cada 2 segundos crea un archivo con tamano aleatorio dentro del rango indicado.
-- A partir de los 30 segundos, cada 5 segundos elimina un archivo al azar (liberando sus bloques) y simula el acceso a una posicion aleatoria de otro archivo activo, mostrando el bloque logico, el bloque fisico y la cantidad de accesos a disco requeridos.
-- Tras cada evento se muestran los bloques ocupados y el porcentaje de fragmentacion externa.
+El programa avanza de a un segundo. Cada 2 segundos crea un archivo con un tamano al azar dentro del rango. A partir de los 30 segundos, cada 5 segundos hace dos cosas: elimina un archivo al azar, liberando sus bloques, y simula el acceso a una posicion al azar de otro archivo, mostrando el bloque logico, el bloque fisico y la cantidad de accesos a disco que hicieron falta. Despues de cada evento se muestra cuantos bloques hay ocupados y la fragmentacion externa.
 
-La simulacion finaliza cuando no es posible asignar un nuevo archivo, mostrando el motivo y las estadisticas finales: tiempo simulado, utilizacion del disco, archivos creados, eliminados y restantes, fragmentacion externa y promedio de accesos por busqueda.
+La simulacion termina cuando no se puede crear un archivo, ya sea porque no quedan bloques libres suficientes o, en la contigua, porque hay espacio pero no hay un hueco de bloques seguidos donde quepa. En ese caso se muestra el motivo y las estadisticas finales: utilizacion del disco, archivos creados, eliminados y que quedan, fragmentacion externa y promedio de accesos por busqueda.
 
 ## Decisiones de diseno
 
-- **Tamano de puntero:** Se asume que cada puntero ocupa 4 bytes.
-- **Asignacion contigua:** Implementa primer ajuste (*First Fit*), ubicando el archivo en el primer hueco contiguo suficiente. El acceso directo se calcula desde el bloque inicial, por lo que toma `1` acceso a disco.
-- **Asignacion enlazada:** Cada bloque reserva 4 bytes para el puntero al siguiente bloque, reduciendo el espacio util de datos por bloque (`bloque_bytes - 4`). Los bloques pueden dispersarse en cualquier posicion libre. Para acceder al bloque logico `i` se recorre la cadena desde el inicio, tomando `i + 1` accesos.
-- **Asignacion indexada:** Cada archivo utiliza uno o mas bloques indice. Cada bloque indice almacena punteros a bloques de datos y reserva el ultimo puntero para enlazar al siguiente bloque indice en caso de archivos grandes. El acceso requiere leer los bloques indice necesarios mas `1` acceso al bloque de datos.
-- **Fragmentacion externa:** Se calcula como `1 - (mayor_hueco_libre_contiguo / total_bloques_libres)`, expresado en porcentaje. Aunque se reporta en los tres modos para comparar la dispersion del espacio libre, solo impacta la asignacion contigua, ya que enlazada e indexada no requieren bloques contiguos.
+Supusimos que cada puntero ocupa 4 bytes.
+
+En la asignacion contigua se usa el primer ajuste: el archivo va en el primer hueco donde quepan todos sus bloques. Para buscar una posicion se calcula directo desde el bloque inicial, asi que cuenta 1 acceso.
+
+En la asignacion enlazada cada bloque guarda un puntero al siguiente, entonces en cada bloque caben 4 bytes menos de datos y un archivo necesita mas bloques que en los otros mecanismos. Los bloques pueden estar en cualquier lugar libre del disco. Para llegar al bloque numero i hay que recorrer la cadena desde el primero, asi que cuenta i + 1 accesos.
+
+En la asignacion indexada cada archivo tiene uno o mas bloques indice. Un bloque indice guarda punteros a los bloques de datos y el ultimo puntero apunta al siguiente bloque indice, para que los archivos grandes tambien quepan. Para buscar una posicion se leen los bloques indice hasta llegar al que tiene el puntero y despues el bloque de datos. Con un solo bloque indice son 2 accesos.
+
+La fragmentacion externa se calcula como 1 menos el hueco libre mas grande dividido por el total de bloques libres, en porcentaje. Vale 0 si todo el espacio libre esta junto y sube mientras mas cortado esta. Se calcula igual en los tres mecanismos, pero solo la contigua se ve afectada de verdad, porque es la unica que necesita bloques seguidos.
+
+El promedio de accesos se saca de todas las busquedas que se hicieron durante la simulacion.
 
 ## Estructura del repositorio
 
-- `src/simulador.cpp`: codigo fuente completo del simulador.
-- `Makefile`: reglas de compilacion y limpieza.
-- `README.md`: documentacion del proyecto.
+- src/simulador.cpp: todo el programa. Tiene las funciones para asignar y liberar bloques, buscar un bloque de un archivo, calcular la fragmentacion y el main con el ciclo de eventos.
+- Makefile: compilacion.
+- README.md: este archivo.
